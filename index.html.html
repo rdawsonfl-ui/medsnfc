@@ -139,6 +139,7 @@ async function loadAll(){
     state.tag=tag;state.patient=tag.medsnfc_patients;state.meds=meds||[];state.doses=doses||[];
     state.periods=(sibs||[]).sort((a,b)=>(ord[a.dose_group]||9)-(ord[b.dose_group]||9));
     state.loading=false;render();
+    if(window._askTime){window._askTime=false;openTime();}
   }catch(e){console.error(e);state.error="Couldn't reach the database. Check your connection and refresh.";state.loading=false;render();}
 }
 
@@ -158,6 +159,12 @@ async function undoDose(){
   catch(e){toast("Couldn't undo");}
 }
 
+function pickPeriod(id){
+  if(id===state.tag.id){openTime();return;}
+  const sib=state.periods.find(p=>p.id===id);
+  window._askTime=!(sib&&sib.due_label);
+  switchPeriod(id);
+}
 function switchPeriod(id){const u=new URL(location.href);u.searchParams.set("tag",id);history.replaceState(null,"",u);loadAll();}
 function toggleCare(){careView=!careView;render();toast(careView?"Caregiver view":"My meds");}
 
@@ -256,7 +263,7 @@ function render(){
 
 function renderPatient(){
   const t=state.tag,done=!!doseToday(),rec=doseToday();
-  const periodBtns=state.periods.map(p=>`<button class="${p.id===t.id?'active':''}" onclick="switchPeriod('${p.id}')">${p.dose_group}<span class="t">${p.due_label||''}</span></button>`).join("");
+  const periodBtns=state.periods.map(p=>`<button class="${p.id===t.id?'active':''}" onclick="pickPeriod('${p.id}')">${p.dose_group}<span class="t">${p.due_label||''}</span></button>`).join("");
   const hist=hist7().reverse();
   const strip=hist.map(h=>{const today=h.date.toDateString()===new Date().toDateString();
     return `<div class="wd ${h.taken?'taken':''} ${today?'today':''}"><div class="d">${DAYS[h.date.getDay()]}</div><div class="m">${h.taken?'✓':today?'•':''}</div></div>`;}).join("");
