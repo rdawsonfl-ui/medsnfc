@@ -198,6 +198,21 @@ async function removeMed(id){
   catch(e){toast("Couldn't remove");}
 }
 
+function remindLater(){
+  const pad=n=>String(n).padStart(2,"0");
+  const u=d=>d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())+"T"+pad(d.getUTCHours())+pad(d.getUTCMinutes())+"00Z";
+  const start=new Date(Date.now()+60*60*1000), end=new Date(start.getTime()+15*60*1000);
+  const ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//MedsNFC//EN","BEGIN:VEVENT",
+    "UID:medsnfc-"+Date.now()+"@medsnfc","DTSTAMP:"+u(new Date()),"DTSTART:"+u(start),"DTEND:"+u(end),
+    "SUMMARY:Take your Meds","DESCRIPTION:Reminder from MedsNFC",
+    "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:Take your Meds","TRIGGER:PT0M","END:VALARM",
+    "END:VEVENT","END:VCALENDAR"].join("\r\n");
+  const url=URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));
+  const a=document.createElement("a");a.href=url;a.download="meds-reminder.ics";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),10000);
+  toast("Tap Add to set your reminder for 1 hour from now");
+}
 function toast(t){const e=document.getElementById("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2000);}
 const greet=()=>{const h=new Date().getHours();return h<12?"Good morning":h<18?"Good afternoon":"Good evening";};
 function hist7(){const o=[];for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()-i);const r=state.doses.find(x=>x.dose_date===dayKey(d));o.push({date:d,taken:!!r,time:r?r.taken_at:null});}return o;}
@@ -236,7 +251,7 @@ function renderPatient(){
       <div class="done-time">Taken at ${fmt(rec.taken_at)}</div>
       <button class="undo" onclick="undoDose()">undo</button></div>`:`
     <button class="big-tap" onclick="takeDose()"><span class="glyph">✓</span><span class="label">Tap here after taking Meds</span></button>
-    <button class="remind" onclick="toast('Okay — check back soon')">⏰ Remind me later</button>`;
+    <button class="remind" onclick="remindLater()">⏰ Remind me later</button>`;
 
   const meds=state.meds.length?state.meds.map(m=>`
     <div class="pill-row ${done?'on':''}">
