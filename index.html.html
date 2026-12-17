@@ -204,36 +204,26 @@ function openTime(){
 }
 function makeAlarm(h,m,daily){
   const pad=n=>String(n).padStart(2,"0");
-  const loc=d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+"T"+pad(d.getHours())+pad(d.getMinutes())+"00";
   const start=new Date();start.setHours(h,m,0,0);
   if(start<=new Date())start.setDate(start.getDate()+1);
-  const end=new Date(start.getTime()+10*60*1000);
-  const name="Take your "+state.tag.dose_group+" meds";
-  const ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//MedsNFC//EN","BEGIN:VEVENT",
-    "UID:medsnfc-"+state.tag.id+"-"+Date.now()+"@medsnfc","DTSTAMP:"+loc(new Date()),
-    "DTSTART:"+loc(start),"DTEND:"+loc(end),
-    ...(daily?["RRULE:FREQ=DAILY"]:[]),
-    "SUMMARY:"+name,"DESCRIPTION:Open MedsNFC and tap after taking your meds",
-    "BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+name,"TRIGGER:PT0M","END:VALARM",
-    "END:VEVENT","END:VCALENDAR"].join("\r\n");
-  const url=URL.createObjectURL(new Blob([ics],{type:"text/calendar"}));
-  const a=document.createElement("a");a.href=url;a.download="meds-alarm.ics";
-  document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),10000);
+  const d=start.getFullYear()+pad(start.getMonth()+1)+pad(start.getDate());
+  const n="Take your "+state.tag.dose_group+" meds";
+  location.href="/api/alarm?d="+d+"&h="+h+"&m="+m+"&r="+(daily?"daily":"once")+"&n="+encodeURIComponent(n);
 }
 async function saveTime(clear){
-  let label=null;
+  let label=null,alarmArgs=null;
   if(!clear){
     const v=document.getElementById("tTime").value;
     if(!v){toast("Pick a time");return;}
     const [h,m]=v.split(":").map(Number);
     label=new Date(2000,0,1,h,m).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
-    makeAlarm(h,m,document.getElementById("tRep").value==="daily");
+    alarmArgs=[h,m,document.getElementById("tRep").value==="daily"];
   }
   try{
     const {error}=await sb.from("medsnfc_tags").update({due_label:label}).eq("id",state.tag.id);
     if(error)throw error;
-    closeModal();await loadAll();toast(label?"Saved · tap Add to turn on the alarm":"Time cleared");
+    closeModal();await loadAll();toast(label?"Saved":"Time cleared");
+    if(alarmArgs)setTimeout(()=>makeAlarm(...alarmArgs),400);
   }catch(e){console.error(e);toast("Couldn't save time");}
 }
 function closeModal(){document.getElementById("modalHost").innerHTML="";}
